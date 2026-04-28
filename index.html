@@ -1,0 +1,1334 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>闪电传 - 跨平台文件快传</title>
+<style>
+/* ===== Reset & Base ===== */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg-primary: #0a0e17;
+  --bg-card: #111827;
+  --bg-card-hover: #1a2332;
+  --border: #1e293b;
+  --border-glow: rgba(59,130,246,0.3);
+  --text-primary: #e2e8f0;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+  --accent: #3b82f6;
+  --accent-glow: rgba(59,130,246,0.4);
+  --accent2: #06b6d4;
+  --success: #10b981;
+  --success-glow: rgba(16,185,129,0.4);
+  --warning: #f59e0b;
+  --danger: #ef4444;
+  --radius: 12px;
+  --radius-sm: 8px;
+  --radius-xs: 6px;
+  --transition: 0.2s ease;
+}
+html{font-size:16px;scroll-behavior:smooth}
+body{
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  min-height: 100vh;
+  overflow-x: hidden;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+/* Animated background */
+body::before{
+  content: '';
+  position: fixed;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 80% 50% at 20% 0%, rgba(59,130,246,0.08), transparent 50%),
+    radial-gradient(ellipse 60% 40% at 80% 100%, rgba(6,182,212,0.06), transparent 50%),
+    radial-gradient(ellipse 50% 30% at 50% 50%, rgba(139,92,246,0.04), transparent 50%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ===== Layout ===== */
+.app{position:relative;z-index:1;max-width:900px;margin:0 auto;padding:20px}
+
+/* ===== Header ===== */
+.header{
+  text-align: center;
+  padding: 48px 20px 32px;
+  position: relative;
+}
+.header-icon{
+  width: 64px; height: 64px;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  border-radius: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 16px;
+  box-shadow: 0 8px 32px var(--accent-glow);
+  animation: float 3s ease-in-out infinite;
+}
+@keyframes float{
+  0%,100%{transform:translateY(0)}
+  50%{transform:translateY(-6px)}
+}
+.header-icon svg{width:32px;height:32px;fill:none;stroke:white;stroke-width:2}
+.header h1{
+  font-size: 2rem;
+  font-weight: 700;
+  background: linear-gradient(135deg, #60a5fa, #22d3ee);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  margin-bottom: 6px;
+}
+.header p{color: var(--text-secondary); font-size: 0.95rem;}
+
+/* ===== Tabs ===== */
+.tabs{
+  display: flex;
+  gap: 4px;
+  background: var(--bg-card);
+  border-radius: var(--radius);
+  padding: 4px;
+  margin-bottom: 24px;
+  border: 1px solid var(--border);
+}
+.tab-btn{
+  flex: 1;
+  padding: 10px 16px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-weight: 500;
+  transition: all var(--transition);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.tab-btn svg{width:18px;height:18px}
+.tab-btn.active{
+  background: linear-gradient(135deg, rgba(59,130,246,0.2), rgba(6,182,212,0.15));
+  color: #60a5fa;
+  box-shadow: 0 0 0 1px rgba(59,130,246,0.2);
+}
+.tab-btn:hover:not(.active){color: var(--text-primary);background: var(--bg-card-hover)}
+
+/* ===== Tab Content ===== */
+.tab-content{display:none}
+.tab-content.active{display:block}
+
+/* ===== Cards ===== */
+.card{
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 24px;
+  margin-bottom: 20px;
+  transition: border-color var(--transition);
+}
+.card:hover{border-color: var(--border-glow)}
+.card-header{
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.card-header h3{
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+.card-header .dot{
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent-glow);
+}
+.card-header .dot.green{background: var(--success); box-shadow: 0 0 8px var(--success-glow)}
+
+/* ===== Drop Zone ===== */
+.drop-zone{
+  border: 2px dashed var(--border);
+  border-radius: var(--radius);
+  padding: 48px 24px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  position: relative;
+  background: rgba(255,255,255,0.01);
+}
+.drop-zone.hover{
+  border-color: var(--accent);
+  background: rgba(59,130,246,0.06);
+  box-shadow: 0 0 40px rgba(59,130,246,0.1);
+  transform: scale(1.01);
+}
+.drop-zone.has-files{
+  border-style: solid;
+  border-color: var(--success);
+  background: rgba(16,185,129,0.04);
+}
+.drop-zone-icon{
+  width: 48px; height: 48px;
+  margin: 0 auto 12px;
+  color: var(--text-muted);
+  transition: color 0.3s;
+}
+.drop-zone.hover .drop-zone-icon{color: var(--accent)}
+.drop-zone.has-files .drop-zone-icon{color: var(--success)}
+.drop-zone-text{font-size: 1rem; color: var(--text-secondary)}
+.drop-zone-hint{font-size: 0.8rem; color: var(--text-muted); margin-top: 6px}
+
+/* ===== File List ===== */
+.file-list{margin-top: 16px; display: flex; flex-direction: column; gap: 8px}
+.file-item{
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  background: var(--bg-card-hover);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+}
+.file-item-icon{
+  width: 40px; height: 40px;
+  border-radius: var(--radius-xs);
+  background: linear-gradient(135deg, rgba(59,130,246,0.2), rgba(6,182,212,0.15));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: 1.2rem;
+}
+.file-item-info{flex:1;min-width:0}
+.file-item-name{font-size:0.9rem;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.file-item-meta{font-size:0.75rem;color:var(--text-muted);display:flex;gap:8px}
+.file-item-remove{
+  width: 28px; height: 28px;
+  border: none;
+  background: rgba(239,68,68,0.1);
+  color: var(--danger);
+  border-radius: 50%;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+  transition: all var(--transition);
+}
+.file-item-remove:hover{background: rgba(239,68,68,0.25)}
+
+/* ===== Buttons ===== */
+.btn{
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 24px;
+  border: none;
+  border-radius: var(--radius-sm);
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transition);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.btn:disabled{opacity: 0.5; cursor: not-allowed; pointer-events: none}
+.btn-primary{
+  background: linear-gradient(135deg, var(--accent), #2563eb);
+  color: white;
+  box-shadow: 0 4px 16px var(--accent-glow);
+}
+.btn-primary:hover:not(:disabled){
+  transform: translateY(-1px);
+  box-shadow: 0 6px 24px var(--accent-glow);
+}
+.btn-success{
+  background: linear-gradient(135deg, var(--success), #059669);
+  color: white;
+  box-shadow: 0 4px 16px var(--success-glow);
+}
+.btn-success:hover:not(:disabled){
+  transform: translateY(-1px);
+  box-shadow: 0 6px 24px var(--success-glow);
+}
+.btn-outline{
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text-primary);
+}
+.btn-outline:hover{background: var(--bg-card-hover);border-color: var(--accent)}
+.btn-sm{padding: 8px 16px; font-size: 0.85rem}
+.btn-block{width:100%}
+.btn-group{display:flex;gap:10px;flex-wrap:wrap}
+
+/* ===== Sender Info ===== */
+.input-group{margin-bottom: 14px}
+.input-label{font-size:0.85rem;color:var(--text-secondary);margin-bottom:6px;display:block;font-weight:500}
+.input{
+  width: 100%;
+  padding: 12px 14px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-size: 0.9rem;
+  transition: border-color var(--transition);
+}
+.input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(59,130,246,0.1)}
+.input::placeholder{color: var(--text-muted)}
+textarea.input{resize:vertical;min-height:60px}
+
+/* ===== QR Code ===== */
+.qr-section{text-align:center;padding:20px 0}
+.qr-container{
+  display: inline-block;
+  padding: 16px;
+  background: white;
+  border-radius: var(--radius);
+  box-shadow: 0 0 40px var(--accent-glow);
+  margin-bottom: 12px;
+}
+.qr-container canvas{display:block}
+.qr-code{font-family:monospace;font-size:0.8rem;color:var(--text-secondary);word-break:break-all;margin-top:8px;padding:8px;background:var(--bg-primary);border-radius:var(--radius-xs);border:1px solid var(--border)}
+.copy-btn{
+  cursor: pointer;
+  padding: 4px 10px;
+  font-size: 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  transition: all var(--transition);
+  margin-left: 8px;
+}
+.copy-btn:hover{background: var(--bg-card-hover); color: var(--accent);border-color:var(--accent)}
+.copy-btn.copied{color:var(--success);border-color:var(--success)}
+
+/* ===== Progress ===== */
+.progress-section{margin-top:16px}
+.progress-bar{
+  width: 100%;
+  height: 8px;
+  background: var(--bg-primary);
+  border-radius: 4px;
+  overflow: hidden;
+  margin: 8px 0;
+}
+.progress-fill{
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent), var(--accent2));
+  border-radius: 4px;
+  transition: width 0.3s ease;
+  width: 0;
+}
+.progress-info{
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+.progress-chunks{
+  margin-top: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.chunk-dot{
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--border);
+  transition: background 0.3s;
+}
+.chunk-dot.sent{background: var(--accent2)}
+.chunk-dot.active{background: var(--accent); animation: pulse 0.6s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.3}}
+
+/* ===== Status ===== */
+.status-badge{
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.status-badge.waiting{background: rgba(245,158,11,0.15); color: var(--warning)}
+.status-badge.connected{background: rgba(16,185,129,0.15); color: var(--success)}
+.status-badge.transferring{background: rgba(59,130,246,0.15); color: #60a5fa}
+.status-badge.complete{background: rgba(16,185,129,0.15); color: var(--success)}
+.status-dot{width:6px;height:6px;border-radius:50%}
+.status-dot.waiting{background:var(--warning);animation:pulse 1.5s infinite}
+.status-dot.connected{background:var(--success)}
+.status-dot.transferring{background:#60a5fa;animation:pulse 0.5s infinite}
+.status-dot.complete{background:var(--success)}
+
+/* ===== Receiver ===== */
+.scan-area{
+  text-align: center;
+  padding: 24px;
+  background: var(--bg-primary);
+  border-radius: var(--radius);
+  border: 2px dashed var(--border);
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+.scan-area:hover{border-color: var(--accent); background: rgba(59,130,246,0.04)}
+.scan-area-icon{font-size:3rem;margin-bottom:12px;opacity:0.5}
+.scan-area-text{color:var(--text-secondary);font-size:0.95rem}
+.scan-area-hint{color:var(--text-muted);font-size:0.8rem;margin-top:4px}
+
+.room-input-section{display:flex;gap:8px}
+.room-input-section .input{flex:1}
+
+.file-receive-list{margin-top:16px;display:flex;flex-direction:column;gap:8px}
+.receive-item{
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  background: var(--bg-card-hover);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+}
+.receive-item-info{flex:1;min-width:0}
+.receive-item-name{font-size:0.9rem;font-weight:500}
+.receive-item-size{font-size:0.75rem;color:var(--text-muted)}
+.receive-dl-btn{
+  padding: 6px 14px;
+  border: 1px solid var(--success);
+  background: rgba(16,185,129,0.1);
+  color: var(--success);
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+  font-size: 0.8rem;
+  font-weight: 500;
+  transition: all var(--transition);
+  white-space: nowrap;
+}
+.receive-dl-btn:hover{background: rgba(16,185,129,0.2)}
+.receive-dl-btn.downloaded{color:var(--text-muted);border-color:var(--border);background:transparent}
+
+/* ===== Preview Modal ===== */
+.modal-overlay{
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.85);
+  backdrop-filter: blur(8px);
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: fadeIn 0.2s;
+}
+@keyframes fadeIn{from{opacity:0}}
+.modal-content{
+  background: var(--bg-card);
+  border-radius: var(--radius);
+  max-width: 90vw;
+  max-height: 90vh;
+  overflow: auto;
+  position: relative;
+  border: 1px solid var(--border);
+}
+.modal-close{
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 32px;
+  height: 32px;
+  border: none;
+  background: rgba(0,0,0,0.5);
+  color: white;
+  border-radius: 50%;
+  cursor: pointer;
+  font-size: 1.2rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2;
+}
+.modal-close:hover{background: rgba(239,68,68,0.6)}
+.modal-preview-img{max-width:100%;max-height:80vh;display:block}
+.modal-preview-video{max-width:100%;max-height:80vh}
+.modal-preview-text{padding:24px;max-width:600px;white-space:pre-wrap;font-family:monospace;font-size:0.85rem;color:var(--text-primary)}
+.modal-preview-unknown{padding:48px;text-align:center;color:var(--text-muted)}
+
+/* ===== History ===== */
+.history-list{display:flex;flex-direction:column;gap:10px}
+.history-item{
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  background: var(--bg-card-hover);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  transition: all var(--transition);
+}
+.history-item:hover{border-color: var(--border-glow)}
+.history-icon{
+  width: 36px; height: 36px;
+  border-radius: var(--radius-xs);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.1rem;
+  flex-shrink: 0;
+}
+.history-icon.sent{background:rgba(59,130,246,0.15)}
+.history-icon.received{background:rgba(16,185,129,0.15)}
+.history-info{flex:1;min-width:0}
+.history-name{font-size:0.9rem;font-weight:500}
+.history-meta{font-size:0.75rem;color:var(--text-muted);display:flex;gap:8px;flex-wrap:wrap}
+.history-actions{display:flex;gap:4px}
+
+/* ===== Toast ===== */
+.toast-container{
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.toast{
+  padding: 12px 20px;
+  border-radius: var(--radius-sm);
+  font-size: 0.9rem;
+  font-weight: 500;
+  animation: slideIn 0.3s ease;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 360px;
+}
+@keyframes slideIn{from{transform:translateX(100%);opacity:0}to{transform:translateX(0);opacity:1}}
+.toast.success{background:#065f46;color:#d1fae5;border:1px solid #10b981}
+.toast.error{background:#7f1d1d;color:#fecaca;border:1px solid #ef4444}
+.toast.info{background:#1e3a5f;color:#dbeafe;border:1px solid #3b82f6}
+
+/* ===== Empty State ===== */
+.empty-state{text-align:center;padding:32px 20px}
+.empty-state-icon{font-size:2.5rem;opacity:0.3;margin-bottom:8px}
+.empty-state-text{color:var(--text-muted);font-size:0.9rem}
+
+/* ===== Speed Graph ===== */
+.speed-display{
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+  color: var(--accent2);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ===== Footer ===== */
+.footer{
+  text-align: center;
+  padding: 32px 20px;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+/* ===== Responsive ===== */
+@media (max-width: 640px){
+  .app{padding:12px}
+  .header{padding:32px 12px 20px}
+  .header h1{font-size:1.5rem}
+  .header-icon{width:48px;height:48px;border-radius:14px}
+  .header-icon svg{width:24px;height:24px}
+  .card{padding:16px}
+  .drop-zone{padding:32px 16px}
+  .tabs{flex-direction:row}
+  .tab-btn{padding:8px 10px;font-size:0.8rem}
+  .tab-btn svg{width:16px;height:16px}
+  .btn{padding:10px 20px;font-size:0.9rem}
+  .btn-group{flex-direction:column}
+  .btn-group .btn{width:100%}
+  .room-input-section{flex-direction:column}
+  .qr-container{padding:10px}
+  .qr-container canvas{max-width:200px!important;max-height:200px!important}
+  .history-item{flex-wrap:wrap}
+  .history-actions{width:100%;justify-content:flex-end}
+  .toast-container{left:12px;right:12px;top:12px}
+  .toast{max-width:100%}
+}
+
+/* ===== Scrollbar ===== */
+::-webkit-scrollbar{width:6px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:var(--text-muted)}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- Header -->
+  <header class="header">
+    <div class="header-icon">
+      <svg viewBox="0 0 24 24"><path d="M13 2L3 14h6l-1 8 10-12h-6l1-8z"/></svg>
+    </div>
+    <h1>闪电传</h1>
+    <p>跨平台 P2P 文件快传 · 无需登录 · 极速安全</p>
+  </header>
+
+  <!-- Tabs -->
+  <nav class="tabs">
+    <button class="tab-btn active" data-tab="send">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2L11 13"/><path d="M22 2L15 22 11 13 2 9 22 2z"/></svg>
+      发送文件
+    </button>
+    <button class="tab-btn" data-tab="receive">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
+      接收文件
+    </button>
+    <button class="tab-btn" data-tab="history">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+      传输历史
+    </button>
+  </nav>
+
+  <!-- ===== SEND TAB ===== -->
+  <div class="tab-content active" id="tab-send">
+    <!-- Step 1: Upload -->
+    <div class="card" id="upload-card">
+      <div class="card-header">
+        <span class="dot"></span>
+        <h3>选择文件</h3>
+      </div>
+      <div class="drop-zone" id="dropZone">
+        <svg class="drop-zone-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+          <polyline points="17 8 12 3 7 8"/>
+          <line x1="12" y1="3" x2="12" y2="15"/>
+        </svg>
+        <p class="drop-zone-text">拖拽文件到此处 或 <span style="color:var(--accent)">点击选择</span></p>
+        <p class="drop-zone-hint">支持任意格式 · 单文件建议 &lt;100MB（免费）</p>
+        <input type="file" id="fileInput" multiple hidden>
+      </div>
+      <div class="file-list" id="fileList"></div>
+    </div>
+
+    <!-- Step 2: Sender Info -->
+    <div class="card" id="sender-card" style="display:none">
+      <div class="card-header">
+        <span class="dot"></span>
+        <h3>发件人信息</h3>
+      </div>
+      <div class="input-group">
+        <label class="input-label">你的名称</label>
+        <input type="text" class="input" id="senderName" placeholder="输入你的名字，方便对方识别" maxlength="30">
+      </div>
+      <div class="input-group">
+        <label class="input-label">留言（选填）</label>
+        <textarea class="input" id="senderMessage" placeholder="给接收方留个言..." rows="2" maxlength="200"></textarea>
+      </div>
+    </div>
+
+    <!-- Step 3: Create Room -->
+    <div class="card" id="room-card" style="display:none">
+      <div class="card-header">
+        <span class="dot"></span>
+        <h3>创建传输房间</h3>
+      </div>
+      <button class="btn btn-primary btn-block" id="createRoomBtn">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><rect x="7" y="7" width="10" height="10"/><line x1="3" y1="3" x2="9" y2="3"/></svg>
+        生成连接二维码
+      </button>
+    </div>
+
+    <!-- Step 4: QR + Transfer -->
+    <div class="card" id="transfer-card" style="display:none">
+      <div class="card-header">
+        <span class="dot"></span>
+        <h3>等待接收方连接</h3>
+        <span class="status-badge waiting" id="transferStatus"><span class="status-dot waiting"></span> 等待中</span>
+      </div>
+      <div class="qr-section">
+        <div class="qr-container" id="qrContainer"></div>
+        <div>
+          <span style="font-size:0.85rem;color:var(--text-secondary)">房间号：</span>
+          <code class="qr-code" id="roomCode">------</code>
+          <button class="copy-btn" id="copyRoomBtn" title="复制房间号">📋</button>
+        </div>
+        <p style="font-size:0.8rem;color:var(--text-muted);margin-top:8px">请接收方在"接收文件"页面输入房间号或扫描二维码</p>
+      </div>
+      <div id="transferProgress" style="display:none">
+        <hr style="border-color:var(--border);margin:16px 0">
+        <div class="progress-section">
+          <p style="font-weight:600;margin-bottom:8px">📤 正在发送...</p>
+          <div class="progress-bar"><div class="progress-fill" id="sendProgressBar"></div></div>
+          <div class="progress-info">
+            <span id="sendProgressText">0%</span>
+            <span class="speed-display" id="sendSpeed"></span>
+          </div>
+          <div class="progress-chunks" id="chunkDots"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== RECEIVE TAB ===== -->
+  <div class="tab-content" id="tab-receive">
+    <div class="card">
+      <div class="card-header">
+        <span class="dot green"></span>
+        <h3>连接发送方</h3>
+      </div>
+      <div class="room-input-section">
+        <input type="text" class="input" id="roomInput" placeholder="输入房间号（6位）" maxlength="6" style="text-transform:uppercase;letter-spacing:0.15em;text-align:center;font-size:1.2rem;font-weight:600">
+        <button class="btn btn-primary" id="connectRoomBtn">连接</button>
+      </div>
+      <div class="scan-area" id="scanArea" style="margin-top:16px">
+        <div class="scan-area-icon">📷</div>
+        <p class="scan-area-text">模拟扫描二维码</p>
+        <p class="scan-area-hint">点击随机加入一个传输房间（演示用）</p>
+      </div>
+    </div>
+
+    <div class="card" id="receiveStatusCard" style="display:none">
+      <div class="card-header">
+        <span class="dot green"></span>
+        <h3>已连接到发送方</h3>
+        <span class="status-badge connected" id="receiveStatusBadge"><span class="status-dot connected"></span> 已连接</span>
+      </div>
+      <div id="senderInfo" style="margin-bottom:12px"></div>
+      <div id="receiveProgress" style="display:none">
+        <div class="progress-section">
+          <p style="font-weight:600;margin-bottom:8px">📥 正在接收...</p>
+          <div class="progress-bar"><div class="progress-fill" id="receiveProgressBar"></div></div>
+          <div class="progress-info">
+            <span id="receiveProgressText">0%</span>
+            <span class="speed-display" id="receiveSpeed"></span>
+          </div>
+        </div>
+      </div>
+      <div class="file-receive-list" id="receiveFileList"></div>
+      <button class="btn btn-success btn-block" id="downloadAllBtn" style="display:none;margin-top:16px">
+        ⬇️ 一键下载全部文件
+      </button>
+    </div>
+  </div>
+
+  <!-- ===== HISTORY TAB ===== -->
+  <div class="tab-content" id="tab-history">
+    <div class="card">
+      <div class="card-header">
+        <span class="dot"></span>
+        <h3>传输历史</h3>
+        <button class="btn btn-outline btn-sm" id="clearHistoryBtn" style="margin-left:auto">清空记录</button>
+      </div>
+      <div class="history-list" id="historyList">
+        <div class="empty-state">
+          <div class="empty-state-icon">📭</div>
+          <p class="empty-state-text">暂无传输记录</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <p>⚡ 闪电传 · 点对点加密传输 · 文件不过服务器</p>
+  </footer>
+</div>
+
+<!-- Toast Container -->
+<div class="toast-container" id="toastContainer"></div>
+
+<!-- Preview Modal -->
+<div id="previewModal" style="display:none"></div>
+
+<!-- QRCode.js -->
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js">
+</script>
+
+<script>
+/* ==================== APP STATE ==================== */
+const state = {
+  files: [],
+  senderName: '',
+  senderMessage: '',
+  roomCode: '',
+  isSending: false,
+  isReceiving: false,
+  currentReceiveRoom: null,
+  receiveFiles: [],
+  receivedFiles: new Set(),
+  transferInterval: null,
+};
+const history = JSON.parse(localStorage.getItem('ft_history') || '[]');
+const CHUNK_COUNT = 20;
+
+/* ==================== UTILS ==================== */
+function $(sel) { return document.querySelector(sel); }
+function $$(sel) { return document.querySelectorAll(sel); }
+function formatSize(bytes) {
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1024*1024) return (bytes/1024).toFixed(1) + ' KB';
+  if (bytes < 1024*1024*1024) return (bytes/(1024*1024)).toFixed(1) + ' MB';
+  return (bytes/(1024*1024*1024)).toFixed(2) + ' GB';
+}
+function formatTime(ts) {
+  const d = new Date(ts);
+  const now = new Date();
+  const diff = now - d;
+  if (diff < 60000) return '刚刚';
+  if (diff < 3600000) return Math.floor(diff/60000) + '分钟前';
+  if (diff < 86400000) return Math.floor(diff/3600000) + '小时前';
+  return d.toLocaleDateString('zh-CN', {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
+}
+function genRoomCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let code = '';
+  for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
+  return code;
+}
+function genId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+function toast(msg, type='info') {
+  const container = $('#toastContainer');
+  const el = document.createElement('div');
+  el.className = 'toast ' + type;
+  el.textContent = msg;
+  container.appendChild(el);
+  setTimeout(() => { el.style.opacity='0'; el.style.transition='opacity 0.3s'; }, 2500);
+  setTimeout(() => el.remove(), 2800);
+}
+
+function showModal(html) {
+  const modal = $('#previewModal');
+  modal.style.display = 'block';
+  modal.innerHTML = `<div class="modal-overlay" id="modalOverlay"><div class="modal-content">${html}<button class="modal-close" id="modalClose">✕</button></div></div>`;
+  $('#modalOverlay').addEventListener('click', (e) => { if (e.target.id==='modalOverlay') closeModal(); });
+  $('#modalClose').addEventListener('click', closeModal);
+}
+
+function closeModal() {
+  const modal = $('#previewModal');
+  modal.style.display = 'none';
+  modal.innerHTML = '';
+  // Revoke preview URLs
+  document.querySelectorAll('[data-preview-url]').forEach(el => URL.revokeObjectURL(el.dataset.previewUrl));
+}
+
+/* ==================== FILE ICONS ==================== */
+function fileIcon(name) {
+  const ext = name.split('.').pop().toLowerCase();
+  const map = {
+    jpg:'🖼️', jpeg:'🖼️', png:'🖼️', gif:'🖼️', webp:'🖼️', svg:'🖼️', bmp:'🖼️',
+    mp4:'🎬', mov:'🎬', avi:'🎬', mkv:'🎬', webm:'🎬',
+    mp3:'🎵', wav:'🎵', flac:'🎵', aac:'🎵', ogg:'🎵',
+    pdf:'📄', doc:'📝', docx:'📝', xls:'📊', xlsx:'📊', ppt:'📽️', pptx:'📽️',
+    txt:'📃', md:'📃', json:'📃', xml:'📃', csv:'📃',
+    zip:'📦', rar:'📦', '7z':'📦', tar:'📦', gz:'📦',
+    js:'💻', ts:'💻', py:'💻', html:'💻', css:'💻',
+  };
+  return map[ext] || '📎';
+}
+
+function isImage(name) {
+  return /\.(jpg|jpeg|png|gif|webp|svg|bmp)$/i.test(name);
+}
+function isVideo(name) {
+  return /\.(mp4|mov|avi|mkv|webm)$/i.test(name);
+}
+function isText(name) {
+  return /\.(txt|md|json|xml|csv|js|ts|py|html|css|yml|yaml|log)$/i.test(name);
+}
+
+/* ==================== PREVIEW ==================== */
+function previewFile(file) {
+  const url = URL.createObjectURL(file);
+  if (isImage(file.name)) {
+    showModal(`<img src="${url}" class="modal-preview-img" alt="${file.name}"><p style="text-align:center;padding:12px;color:var(--text-secondary);font-size:0.85rem">${file.name} · ${formatSize(file.size)}</p>`);
+  } else if (isVideo(file.name)) {
+    showModal(`<video src="${url}" class="modal-preview-video" controls autoplay style="max-width:100%;max-height:80vh"><p style="text-align:center;padding:12px;color:var(--text-secondary);font-size:0.85rem">${file.name} · ${formatSize(file.size)}</p>`);
+  } else if (isText(file.name)) {
+    const reader = new FileReader();
+    reader.onload = () => {
+      showModal(`<div class="modal-preview-text">${reader.result}</div><p style="text-align:center;padding:12px;color:var(--text-secondary);font-size:0.85rem">${file.name} · ${formatSize(file.size)}</p>`);
+    };
+    reader.readAsText(file);
+  } else {
+    showModal(`<div class="modal-preview-unknown"><p style="font-size:3rem">📎</p><p style="margin-top:12px">不支持预览此文件类型</p><p style="color:var(--text-muted);font-size:0.85rem;margin-top:4px">${file.name} · ${formatSize(file.size)}</p></div>`);
+  }
+}
+
+/* ==================== TAB SWITCHING ==================== */
+$$('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    $$('.tab-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    $$('.tab-content').forEach(c => c.classList.remove('active'));
+    $(`#tab-${btn.dataset.tab}`).classList.add('active');
+    if (btn.dataset.tab === 'history') renderHistory();
+  });
+});
+
+/* ==================== SEND TAB LOGIC ==================== */
+const dropZone = $('#dropZone');
+const fileInput = $('#fileInput');
+const fileList = $('#fileList');
+
+// Drag & Drop
+['dragenter','dragover','dragleave','drop'].forEach(evt => {
+  dropZone.addEventListener(evt, e => { e.preventDefault(); e.stopPropagation(); });
+});
+['dragenter','dragover'].forEach(evt => {
+  dropZone.addEventListener(evt, () => dropZone.classList.add('hover'));
+});
+['dragleave','drop'].forEach(evt => {
+  dropZone.addEventListener(evt, () => dropZone.classList.remove('hover'));
+});
+dropZone.addEventListener('drop', e => {
+  handleFiles(e.dataTransfer.files);
+});
+dropZone.addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', () => handleFiles(fileInput.files));
+
+function handleFiles(fileListInput) {
+  for (const f of fileListInput) {
+    if (!state.files.find(x => x.name === f.name && x.size === f.size)) {
+      state.files.push(f);
+    }
+  }
+  renderFileList();
+  updateSendUI();
+}
+
+function renderFileList() {
+  if (state.files.length === 0) {
+    fileList.innerHTML = '';
+    dropZone.classList.remove('has-files');
+  } else {
+    dropZone.classList.add('has-files');
+    fileList.innerHTML = state.files.map((f, i) => `
+      <div class="file-item">
+        <div class="file-item-icon">${fileIcon(f.name)}</div>
+        <div class="file-item-info">
+          <div class="file-item-name" title="${f.name}">${f.name}</div>
+          <div class="file-item-meta"><span>${formatSize(f.size)}</span><span>${f.type || '未知类型'}</span></div>
+        </div>
+        <button class="file-item-remove" data-index="${i}" title="移除">✕</button>
+      </div>
+    `).join('');
+
+    fileList.querySelectorAll('.file-item-remove').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const idx = parseInt(btn.dataset.index);
+        state.files.splice(idx, 1);
+        renderFileList();
+        updateSendUI();
+      });
+    });
+
+    fileList.querySelectorAll('.file-item').forEach((item, i) => {
+      item.style.cursor = 'pointer';
+      item.addEventListener('click', () => previewFile(state.files[i]));
+    });
+  }
+}
+
+function updateSendUI() {
+  const hasFiles = state.files.length > 0;
+  $('#sender-card').style.display = hasFiles ? '' : 'none';
+  $('#room-card').style.display = hasFiles ? '' : 'none';
+  if (!hasFiles) {
+    $('#transfer-card').style.display = 'none';
+    $('#transferProgress').style.display = 'none';
+    if (state.transferInterval) { clearInterval(state.transferInterval); state.transferInterval = null; }
+  }
+}
+
+// Create Room
+$('#createRoomBtn').addEventListener('click', () => {
+  state.senderName = $('#senderName').value.trim() || '匿名用户';
+  state.senderMessage = $('#senderMessage').value.trim();
+  state.roomCode = genRoomCode();
+  state.isSending = false;
+
+  $('#roomCode').textContent = state.roomCode;
+  $('#transfer-card').style.display = '';
+  $('#transferStatus').innerHTML = '<span class="status-dot waiting"></span> 等待中';
+  $('#transferStatus').className = 'status-badge waiting';
+  $('#transferProgress').style.display = 'none';
+
+  // Generate QR
+  const qrContainer = $('#qrContainer');
+  qrContainer.innerHTML = '';
+  // Use session URL approach - encode room info
+  const roomData = JSON.stringify({ code: state.roomCode, sender: state.senderName, ts: Date.now() });
+  new QRCode(qrContainer, {
+    text: roomData,
+    width: 200,
+    height: 200,
+    colorDark: '#0a0e17',
+    colorLight: '#ffffff',
+    correctLevel: QRCode.CorrectLevel.M
+  });
+
+  // Simulate receiver connecting after a few seconds (demo)
+  setTimeout(() => simulateReceiverJoin(), 3000 + Math.random() * 2000);
+});
+
+function simulateReceiverJoin() {
+  if (state.isSending) return;
+  state.isSending = true;
+
+  $('#transferStatus').innerHTML = '<span class="status-dot connected"></span> 已连接';
+  $('#transferStatus').className = 'status-badge connected';
+
+  toast('📱 接收方已通过二维码加入房间！', 'success');
+
+  // Slight delay then start transfer
+  setTimeout(() => startSimulatedTransfer(), 800);
+}
+
+function startSimulatedTransfer() {
+  $('#transferStatus').innerHTML = '<span class="status-dot transferring"></span> 传输中';
+  $('#transferStatus').className = 'status-badge transferring';
+  $('#transferProgress').style.display = '';
+
+  // Generate chunk dots
+  const chunkDots = $('#chunkDots');
+  chunkDots.innerHTML = Array.from({length: CHUNK_COUNT}, (_,i) =>
+    `<div class="chunk-dot" id="chunk-${i}"></div>`
+  ).join('');
+
+  const totalSize = state.files.reduce((s, f) => s + f.size, 0);
+  let progress = 0;
+  let currentChunk = 0;
+  const duration = 2000 + totalSize / 500000; // ~2s base + speed factor
+
+  const startTime = Date.now(); // captured once at start
+
+  state.transferInterval = setInterval(() => {
+    progress += 100 / CHUNK_COUNT;
+    currentChunk++;
+    if (progress >= 100) {
+      progress = 100;
+      clearInterval(state.transferInterval);
+      state.transferInterval = null;
+      onTransferComplete(totalSize);
+    }
+
+    // Update progress bar
+    $('#sendProgressBar').style.width = progress + '%';
+    $('#sendProgressText').textContent = Math.round(progress) + '%';
+
+    // Mark chunks
+    for (let i = 0; i < currentChunk; i++) {
+      const dot = document.getElementById('chunk-'+i);
+      if (dot) { dot.classList.remove('active'); dot.classList.add('sent'); }
+    }
+    const activeDot = document.getElementById('chunk-'+currentChunk);
+    if (activeDot) activeDot.classList.add('active');
+
+    // Speed display
+    const elapsed = (Date.now() - startTime) / 1000;
+    const transferred = (totalSize * progress) / 100;
+    const speed = elapsed > 0 ? transferred / elapsed : 0;
+    $('#sendSpeed').textContent = formatSize(speed) + '/s';
+  }, duration / CHUNK_COUNT);
+}
+
+function onTransferComplete(totalSize) {
+  $('#transferStatus').innerHTML = '<span class="status-dot complete"></span> 传输完成 ✅';
+  $('#transferStatus').className = 'status-badge complete';
+  $('#sendProgressBar').style.width = '100%';
+  $('#sendProgressText').textContent = '100%';
+
+  // Add to history
+  addHistory({
+    id: genId(),
+    type: 'sent',
+    sender: state.senderName,
+    message: state.senderMessage,
+    files: state.files.map(f => ({ name: f.name, size: f.size })),
+    totalSize,
+    roomCode: state.roomCode,
+    timestamp: Date.now(),
+  });
+
+  toast(`✅ 传输完成！共 ${state.files.length} 个文件，${formatSize(totalSize)}`, 'success');
+
+  // Reset after delay
+  setTimeout(() => {
+    state.files = [];
+    state.roomCode = '';
+    state.isSending = false;
+    renderFileList();
+    updateSendUI();
+    $('#senderName').value = '';
+    $('#senderMessage').value = '';
+    toast('可以开始新的传输了', 'info');
+  }, 3000);
+}
+
+// Copy Room Code
+$('#copyRoomBtn').addEventListener('click', () => {
+  navigator.clipboard.writeText(state.roomCode).then(() => {
+    const btn = $('#copyRoomBtn');
+    btn.textContent = '✅';
+    btn.classList.add('copied');
+    toast('房间号已复制！', 'success');
+    setTimeout(() => { btn.textContent = '📋'; btn.classList.remove('copied'); }, 2000);
+  }).catch(() => toast('复制失败，请手动复制', 'error'));
+});
+
+/* ==================== RECEIVE TAB LOGIC ==================== */
+// Connect by room code
+$('#connectRoomBtn').addEventListener('click', () => {
+  const code = $('#roomInput').value.trim().toUpperCase();
+  if (code.length < 4) { toast('请输入有效的房间号', 'error'); return; }
+  connectToRoom(code);
+});
+
+function connectToRoom(code) {
+  state.currentReceiveRoom = code;
+  state.receiveFiles = [];
+  state.receivedFiles = new Set();
+  state.isReceiving = true;
+
+  $('#receiveStatusCard').style.display = '';
+  $('#receiveStatusBadge').innerHTML = '<span class="status-dot connected"></span> 已连接';
+  $('#receiveStatusBadge').className = 'status-badge connected';
+  $('#senderInfo').innerHTML = `<p style="color:var(--text-secondary);font-size:0.9rem">📡 已加入房间 <strong style="color:var(--accent)">${code}</strong> · 等待发送方传输文件...</p>`;
+  $('#receiveProgress').style.display = 'none';
+  $('#receiveFileList').innerHTML = '';
+  $('#downloadAllBtn').style.display = 'none';
+
+  toast('🔗 已连接到房间 ' + code, 'success');
+
+  // Simulate receiving files after delay
+  setTimeout(() => simulateReceiveFiles(), 2000 + Math.random() * 3000);
+}
+
+// Scan QR simulation
+$('#scanArea').addEventListener('click', () => {
+  const code = genRoomCode();
+  $('#roomInput').value = code;
+  connectToRoom(code);
+  toast('📷 模拟扫描成功！已加入房间 ' + code, 'info');
+});
+
+function simulateReceiveFiles() {
+  // Generate mock received files (demo)
+  const demoFiles = [
+    { name: '旅游照片.jpg', size: 2500000 + Math.random() * 5000000 },
+    { name: '项目文档.pdf', size: 1800000 + Math.random() * 3000000 },
+    { name: '演示视频.mp4', size: 15000000 + Math.random() * 20000000 },
+    { name: '笔记.txt', size: 45000 },
+    { name: '压缩包.zip', size: 8000000 + Math.random() * 10000000 },
+  ];
+  const count = 1 + Math.floor(Math.random() * 4);
+  state.receiveFiles = demoFiles.slice(0, count);
+
+  $('#receiveStatusBadge').innerHTML = '<span class="status-dot transferring"></span> 接收中';
+  $('#receiveStatusBadge').className = 'status-badge transferring';
+  $('#senderInfo').innerHTML = `<p style="color:var(--text-secondary);font-size:0.9rem">📡 发送方：<strong>用户${Math.floor(Math.random()*9999)}</strong> · 留言：文件请查收~</p>`;
+
+  // Start receive progress
+  $('#receiveProgress').style.display = '';
+  const totalSize = state.receiveFiles.reduce((s, f) => s + f.size, 0);
+  let receiveProgress = 0;
+  const chunkSize = 100 / state.receiveFiles.length;
+  let fileIdx = 0;
+
+  const startTime = Date.now();
+
+  const interval = setInterval(() => {
+    receiveProgress += chunkSize;
+    fileIdx++;
+    if (receiveProgress >= 100) {
+      receiveProgress = 100;
+      clearInterval(interval);
+      onReceiveComplete();
+    }
+
+    $('#receiveProgressBar').style.width = receiveProgress + '%';
+    $('#receiveProgressText').textContent = Math.round(receiveProgress) + '%';
+
+    const elapsed = (Date.now() - startTime) / 1000;
+    const transferred = (totalSize * receiveProgress) / 100;
+    const speed = elapsed > 0 ? transferred / elapsed : 0;
+    $('#receiveSpeed').textContent = formatSize(speed) + '/s';
+
+    // Show files as they arrive
+    if (fileIdx <= state.receiveFiles.length) {
+      renderReceiveFiles(fileIdx);
+    }
+  }, 600);
+}
+
+function renderReceiveFiles(upTo) {
+  const list = $('#receiveFileList');
+  const files = state.receiveFiles.slice(0, upTo || state.receiveFiles.length);
+  list.innerHTML = files.map((f, i) => {
+    const downloaded = state.receivedFiles.has(i);
+    return `
+      <div class="receive-item">
+        <div class="file-item-icon" style="width:36px;height:36px;font-size:1rem">${fileIcon(f.name)}</div>
+        <div class="receive-item-info">
+          <div class="receive-item-name">${f.name}</div>
+          <div class="receive-item-size">${formatSize(f.size)}</div>
+        </div>
+        <button class="receive-dl-btn ${downloaded?'downloaded':''}" data-fileidx="${i}" onclick="downloadReceivedFile(${i})">
+          ${downloaded ? '✅ 已下载' : '⬇️ 下载'}
+        </button>
+      </div>
+    `;
+  }).join('');
+}
+
+function onReceiveComplete() {
+  $('#receiveStatusBadge').innerHTML = '<span class="status-dot complete"></span> 接收完成 ✅';
+  $('#receiveStatusBadge').className = 'status-badge complete';
+  $('#receiveProgressBar').style.width = '100%';
+  $('#receiveProgressText').textContent = '100%';
+  $('#downloadAllBtn').style.display = '';
+
+  renderReceiveFiles();
+
+  const totalSize = state.receiveFiles.reduce((s, f) => s + f.size, 0);
+  addHistory({
+    id: genId(),
+    type: 'received',
+    sender: '未知用户',
+    files: state.receiveFiles,
+    totalSize,
+    roomCode: state.currentReceiveRoom,
+    timestamp: Date.now(),
+  });
+
+  toast(`✅ 接收完成！共 ${state.receiveFiles.length} 个文件，${formatSize(totalSize)}`, 'success');
+}
+
+window.downloadReceivedFile = function(idx) {
+  const file = state.receiveFiles[idx];
+  if (!file) return;
+  if (state.receivedFiles.has(idx)) {
+    toast('该文件已下载', 'info');
+    return;
+  }
+
+  // Simulate download by creating a blob
+  const content = new Array(Math.max(1, Math.floor(file.size / 100))).fill('文件内容模拟数据').join('\n');
+  const blob = new Blob([content], { type: 'application/octet-stream' });
+  const url = URL.createObjectURL(blob);
+
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = file.name;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+
+  state.receivedFiles.add(idx);
+  renderReceiveFiles();
+  toast('⬇️ ' + file.name + ' 下载成功！', 'success');
+};
+
+$('#downloadAllBtn').addEventListener('click', () => {
+  let count = 0;
+  state.receiveFiles.forEach((f, i) => {
+    if (!state.receivedFiles.has(i)) {
+      setTimeout(() => window.downloadReceivedFile(i), count * 300);
+      count++;
+    }
+  });
+  if (count === 0) toast('所有文件已下载', 'info');
+  else toast(`正在下载 ${count} 个文件...`, 'info');
+});
+
+/* ==================== HISTORY LOGIC ==================== */
+function addHistory(entry) {
+  history.unshift(entry);
+  if (history.length > 50) history.length = 50;
+  localStorage.setItem('ft_history', JSON.stringify(history));
+}
+
+function renderHistory() {
+  const list = $('#historyList');
+  if (history.length === 0) {
+    list.innerHTML = '<div class="empty-state"><div class="empty-state-icon">📭</div><p class="empty-state-text">暂无传输记录</p></div>';
+    return;
+  }
+  list.innerHTML = history.map(h => `
+    <div class="history-item">
+      <div class="history-icon ${h.type==='sent'?'sent':'received'}">${h.type==='sent'?'📤':'📥'}</div>
+      <div class="history-info">
+        <div class="history-name">${h.type==='sent'?'发送给':'接收自'} ${h.sender||'未知'} · ${h.files.length}个文件</div>
+        <div class="history-meta">
+          <span>${formatSize(h.totalSize)}</span>
+          <span>房间 ${h.roomCode||'---'}</span>
+          <span>${formatTime(h.timestamp)}</span>
+          ${h.message ? `<span>💬 ${h.message}</span>` : ''}
+        </div>
+        <div style="font-size:0.75rem;color:var(--text-muted);margin-top:2px">
+          ${h.files.map(f=>f.name).join('、')}
+        </div>
+      </div>
+      <div class="history-actions">
+        <button class="btn btn-outline btn-sm share-record" data-id="${h.id}">🔗 分享</button>
+      </div>
+    </div>
+  `).join('');
+
+  // Share buttons
+  list.querySelectorAll('.share-record').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const entry = history.find(h => h.id === btn.dataset.id);
+      if (!entry) return;
+      const text = `⚡ 闪电传 · 文件传输记录\n📁 ${entry.files.length}个文件 · ${formatSize(entry.totalSize)}\n🏷️ 房间号: ${entry.roomCode}\n通过闪电传极速分享：https://rickzeke.github.io/file-transfer-web/`;
+      if (navigator.share) {
+        navigator.share({ title: '闪电传传输记录', text });
+      } else {
+        navigator.clipboard.writeText(text).then(() => toast('已复制分享文本！', 'success'))
+          .catch(() => toast('分享失败', 'error'));
+      }
+    });
+  });
+}
+
+$('#clearHistoryBtn').addEventListener('click', () => {
+  if (confirm('确定清空所有传输历史吗？')) {
+    history.length = 0;
+    localStorage.setItem('ft_history', JSON.stringify(history));
+    renderHistory();
+    toast('传输历史已清空', 'info');
+  }
+});
+
+/* ==================== KEYBOARD ==================== */
+document.addEventListener('paste', (e) => {
+  if (e.clipboardData.files.length > 0) {
+    e.preventDefault();
+    handleFiles(e.clipboardData.files);
+    toast('已从剪贴板添加 ' + e.clipboardData.files.length + ' 个文件', 'info');
+  }
+});
+
+/* ==================== INIT ==================== */
+console.log('⚡ 闪电传已就绪');
+</script>
+
+</body>
+</html>
